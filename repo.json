@@ -6,7 +6,7 @@
     "Description": "Allows you to see your body in First Person along with optional Camera -> Head Bindings",
     "Tags": ["POV"],
     "InternalName": "PovPlus",
-    "AssemblyVersion": "1.4.2.2",
+    "AssemblyVersion": "1.5.2.4",
     "TestingAssemblyVersion": "1.5.2.4",
     "RepoUrl": "https://github.com/TiraesiascenGraven/POVPlus",
     "ApplicableVersion": "any",
