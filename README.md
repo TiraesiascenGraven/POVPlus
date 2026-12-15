@@ -2,6 +2,7 @@
 **UPDATED FOR 7.5 YOU WILL NEED TO REINSTALL THE MOD**
 
 -- NOTES --
+
 Ensure that Dalamud Settings > Look and Feel > "Hide Plugin UI while gpose is active" is unticked when you wanna gpose
 
 
