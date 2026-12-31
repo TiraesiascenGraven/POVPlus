@@ -22,7 +22,8 @@ namespace PovPlus
         private MainWindow MainWindow { get; init; }
 
         // Hooks (Thingies the plugin intercepts I think?)
-        public Hook<CameraBase.Delegates.ShouldDrawGameObject>? Hook_DrawGameObject { get; init; }
+        public Hook<CameraBase.Delegates.ShouldDrawGameObject>? Hook_DrawGameObject { get; private set; }
+        public bool DrawHookMoved = false;
 
         // Text Command 
         private const string CommandName = "/pov";
@@ -75,8 +76,7 @@ namespace PovPlus
             Service.PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
 
             // Hooks onto the Dissapearing Body when camera is too close
-            Hook_DrawGameObject = Service.GameInteropProvider.HookFromAddress<CameraBase.Delegates.ShouldDrawGameObject>(CameraBase.MemberFunctionPointers.ShouldDrawGameObject, ShouldDrawGameObjectDetour);
-            Hook_DrawGameObject.Enable(); 
+            CreateDrawHook();
 
             // Initializes the Plugin
             Service.Framework.RunOnFrameworkThread(Initialize);
@@ -90,6 +90,32 @@ namespace PovPlus
         public unsafe bool ShouldDrawGameObjectDetour(CameraBase* thisPtr, GameObject* gameObject, Vector3* sceneCameraPos, Vector3* lookAtVector)
         {
             return true;
+        }
+
+        // Creates the hook, or creates it again. The newest hook on a function is the first one to be asked
+        private unsafe void CreateDrawHook()
+        {
+            var newHook = Service.GameInteropProvider.HookFromAddress<CameraBase.Delegates.ShouldDrawGameObject>(CameraBase.MemberFunctionPointers.ShouldDrawGameObject, ShouldDrawGameObjectDetour);
+            newHook.Enable();
+            Hook_DrawGameObject?.Dispose();
+            Hook_DrawGameObject = newHook;
+        }
+
+        // Cammy hooks the same function and hides the player in first person without asking the other hooks.
+        // If it was loaded after POV+ our detour never runs and the body is invisible, so put our hook in front again.
+        // Only once each time first person starts, so two plugins can never keep fighting over the first place.
+        // Not with Dalamud's optional SafetyHook backend: removing our old hook there would switch off Cammy's hook too
+        public unsafe void KeepBodyVisible(CameraBase* camera, GameObject* player)
+        {
+            if (DrawHookMoved || Hook_DrawGameObject == null || !Hook_DrawGameObject.IsEnabled || Hook_DrawGameObject.BackendName != "Reloaded")
+                return;
+
+            if (camera->ShouldDrawGameObject(player, &camera->SceneCamera.Position, &camera->SceneCamera.LookAtVector))
+                return;
+
+            DrawHookMoved = true;
+            CreateDrawHook();
+            Service.Log.Information($"Another plugin was hiding the body, moved the POV+ hook in front of it");
         }
 
         // All logic handled in here every tick

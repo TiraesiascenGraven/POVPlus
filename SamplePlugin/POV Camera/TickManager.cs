@@ -98,6 +98,7 @@ namespace PovPlus
                 else if (CameraState_CURRENT == 1)
                 {
                     Service.Log.Information($"=== POV ENABLED - First Person ===");
+                    Plugin.P.DrawHookMoved = false;
                     POVCameraFunctionality.EnablePOVCamera();
                 }
                 // 2 THIRD PERSON - ENABLED
@@ -110,6 +111,12 @@ namespace PovPlus
 
                 // -------------------------- SETS CAMERA BEFORE TO CURRENT CAMERA FOR NEXT CYCLE --------------------------
                 CameraState_BEFORE = CameraState_CURRENT;
+
+                // -------------------------- KEEPS THE BODY VISIBLE --------------------------
+                if (CameraState_CURRENT == 1)
+                {
+                    POVCameraFunctionality.KeepBodyVisible();
+                }
 
             }
 
