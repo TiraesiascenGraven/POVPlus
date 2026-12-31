@@ -751,6 +751,15 @@ namespace PovPlus
             }
         }
 
+        public static void KeepBodyVisible()
+        {
+            var player = Service.ObjectTable.LocalPlayer;
+            if (player != null)
+            {
+                Plugin.P.KeepBodyVisible((FFXIVClientStructs.FFXIV.Client.Game.CameraBase*)Common.CameraManager->worldCamera, (StructsObject*)player.Address);
+            }
+        }
+
 
         public static void DisablePOVCamera()
         {
