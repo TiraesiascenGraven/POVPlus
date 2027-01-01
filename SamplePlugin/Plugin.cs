@@ -114,9 +114,23 @@ namespace PovPlus
                     StopImmersive();
                 }
             }
+            if (!ImmersiveActive && Configuration.Setting_ModEnabled && !legacyReady && !legacyFailed)
+            {
+                // An outdated classic camera binding must not prevent immersive mode from starting.
+                try
+                {
+                    POVCameraFunctionality.Initialize();
+                    legacyReady = true;
+                }
+                catch (System.Exception ex)
+                {
+                    legacyFailed = true;
+                    Service.Log.Error(ex, "Classic camera unavailable. Immersive mode is still available.");
+                }
+            }
             if (ImmersiveActive)
                 Immersive.ImmersiveCamera.Tick(settings, Service.Framework.UpdateDelta.TotalSeconds);
-            tickManager.TickUpdate();
+            if (ImmersiveActive || legacyReady) tickManager.TickUpdate();
         }
 
         private void DrawOverlay()
@@ -160,7 +174,7 @@ namespace PovPlus
             Hook_DrawGameObject?.Disable();
             Hook_DrawGameObject?.Dispose();
 
-            if (Initiated) POVCameraFunctionality.Dispose();
+            if (legacyReady) POVCameraFunctionality.Dispose();
 
             Service.Log.Information($"POV+ : DISPOSING / TURNING PLUGIN OFF");        
         }
@@ -183,12 +197,12 @@ namespace PovPlus
 
         // Initializes Everything for my logic
         public bool Initiated = false;
-        private bool disposed;
+        private bool disposed, legacyReady, legacyFailed;
         private unsafe void Initialize()
         {
             if (!disposed && !Initiated)
             {
-                POVCameraFunctionality.Initialize();
+                Hook_DrawGameObject!.Disable();
                 Initiated = true;
                 //HidePlayerBody.Initialize();
                 Service.Framework.Update += Tick;
