@@ -18,7 +18,13 @@ namespace PovPlus
 
 
             // -------------------------- DETECTS CAMERA STATE --------------------------
-            if (Plugin.P.Configuration.Setting_ModEnabled == true)
+            // Both modes share first-person visibility checks. Only request a
+            // body while the immersive camera has a valid local subject.
+            if (Plugin.P.ImmersiveActive)
+            {
+                CameraState_CURRENT = Immersive.ImmersiveCamera.WantsBody ? 1 : 0;
+            }
+            else if (Plugin.P.Configuration.Setting_ModEnabled == true)
             {
 
                 

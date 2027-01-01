@@ -22,7 +22,7 @@ namespace PovPlus
         private MainWindow MainWindow { get; init; }
 
         internal bool CameraMenuOpen => MainWindow.IsOpen || ConfigWindow.IsOpen;
-        private bool immersiveActive;
+        internal bool ImmersiveActive { get; private set; }
 
         // Hooks (Thingies the plugin intercepts I think?)
         public Hook<CameraBase.Delegates.ShouldDrawGameObject>? Hook_DrawGameObject { get; init; }
@@ -77,7 +77,7 @@ namespace PovPlus
 
             // Hooks onto the Dissapearing Body when camera is too close
             Hook_DrawGameObject = Service.GameInteropProvider.HookFromAddress<CameraBase.Delegates.ShouldDrawGameObject>(CameraBase.MemberFunctionPointers.ShouldDrawGameObject, ShouldDrawGameObjectDetour);
-
+            Hook_DrawGameObject.Enable(); 
 
             // Initializes the Plugin
             Service.Framework.RunOnFrameworkThread(Initialize);
@@ -90,7 +90,7 @@ namespace PovPlus
         // Keep the legacy visibility policy only while the legacy camera owns the hook.
         public unsafe bool ShouldDrawGameObjectDetour(CameraBase* thisPtr, GameObject* gameObject, Vector3* sceneCameraPos, Vector3* lookAtVector)
         {
-            if (!immersiveActive) return true;
+            if (!ImmersiveActive) return true;
             return Immersive.ImmersiveCamera.ShouldDraw(thisPtr, gameObject)
                 || Hook_DrawGameObject!.Original(thisPtr, gameObject, sceneCameraPos, lookAtVector);
         }
@@ -100,39 +100,39 @@ namespace PovPlus
         {
             var settings = Configuration.Immersive;
             var requested = settings.Enabled && Configuration.Setting_ModEnabled;
-            if (requested != immersiveActive)
+            if (requested != ImmersiveActive)
             {
                 if (requested)
                 {
                     POVCameraFunctionality.DisablePOVCamera();
                     tickManager.CameraState_BEFORE = 0;
-                    immersiveActive = true;
-                    Hook_DrawGameObject!.Enable();
+                    ImmersiveActive = true;
+                    if (!Hook_DrawGameObject!.IsEnabled) Hook_DrawGameObject.Enable();
                 }
                 else
                 {
                     StopImmersive();
                 }
             }
-            if (immersiveActive)
+            if (ImmersiveActive)
                 Immersive.ImmersiveCamera.Tick(settings, Service.Framework.UpdateDelta.TotalSeconds);
-            else
-                tickManager.TickUpdate();
+            tickManager.TickUpdate();
         }
 
         private void DrawOverlay()
         {
-            if (immersiveActive) Immersive.ImmersiveCamera.DrawEye();
+            if (ImmersiveActive) Immersive.ImmersiveCamera.DrawEye();
         }
 
         private void StopImmersive()
         {
-            if (!immersiveActive) return;
+            if (!ImmersiveActive) return;
             Hook_DrawGameObject!.Disable();
             Immersive.ImmersiveCamera.Stop();
             Configuration.Immersive.MountEyes.Cancel();
             Configuration.Immersive.MountFov.Cancel();
-            immersiveActive = false;
+            tickManager.CameraState_BEFORE = 0;
+            ImmersiveActive = false;
         }
 
         // Handles when the plugin is disabled / Turned off

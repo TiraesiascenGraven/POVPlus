@@ -448,9 +448,11 @@ internal static unsafe class ImmersiveCamera
         }
     }
 
+    internal static bool WantsBody => first && body && actor != 0 && camera != 0;
+
     internal static bool ShouldDraw(CameraBase* cam, GameObject* obj)
         => (obj != null && (nint)cam == camera &&
-            ((body && (nint)obj == actor) || (nint)obj == riddenMount));
+            ((WantsBody && (nint)obj == actor) || (nint)obj == riddenMount));
 
     private static void SetMarker(Vector3 eye, Vector3 pivot)
     {

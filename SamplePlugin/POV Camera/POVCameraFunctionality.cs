@@ -739,6 +739,8 @@ namespace PovPlus
 
         public static void EnablePOVCamera()
         {
+            // The immersive camera owns the view and manages the shared draw hook itself.
+            if (Plugin.P.ImmersiveActive) return;
             if (POVEnabled == false)
             //if (1==1)
             {
