@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
+    <Name>POV+</Name>
+    <Author>Tiraesias</Author>
+    <Punchline>More immersive First Person + Motion Sickness!</Punchline>
     <Version>0.1.2.3</Version>
       <Description>POV+ First Person Mod</Description>
     <PackageProjectUrl>https://github.com/TiraesiascenGraven/POVPlus</PackageProjectUrl>
