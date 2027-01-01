@@ -21,6 +21,9 @@ namespace PovPlus
         private ConfigWindow ConfigWindow { get; init; }
         private MainWindow MainWindow { get; init; }
 
+        internal bool CameraMenuOpen => MainWindow.IsOpen || ConfigWindow.IsOpen;
+        private bool immersiveActive;
+
         // Hooks (Thingies the plugin intercepts I think?)
         public Hook<CameraBase.Delegates.ShouldDrawGameObject>? Hook_DrawGameObject { get; init; }
 
@@ -40,9 +43,6 @@ namespace PovPlus
             // NOT Sure they were here when I got here, I assume one creates the Service.cs
             pluginInterface.Create<Service>();
             pluginInterface.Create<DalamudApi>();
-
-            //Initialize
-            Service.Framework.RunOnFrameworkThread(Initialize);
 
             // Loads the Config Data 
             Configuration = Service.PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
@@ -66,6 +66,7 @@ namespace PovPlus
 
             // "Tell the UI system that we want our windows to be drawn throught he window system"
             Service.PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
+            Service.PluginInterface.UiBuilder.Draw += DrawOverlay;
 
             // "This adds a button to the plugin installer entry of this plugin which allows"
             // "toggling the display status of the configuration ui"
@@ -76,7 +77,7 @@ namespace PovPlus
 
             // Hooks onto the Dissapearing Body when camera is too close
             Hook_DrawGameObject = Service.GameInteropProvider.HookFromAddress<CameraBase.Delegates.ShouldDrawGameObject>(CameraBase.MemberFunctionPointers.ShouldDrawGameObject, ShouldDrawGameObjectDetour);
-            Hook_DrawGameObject.Enable(); 
+
 
             // Initializes the Plugin
             Service.Framework.RunOnFrameworkThread(Initialize);
@@ -86,22 +87,62 @@ namespace PovPlus
         }
 
 
-        // While the plugin is active : we NEVER cull anytihng close to the camera 
+        // Keep the legacy visibility policy only while the legacy camera owns the hook.
         public unsafe bool ShouldDrawGameObjectDetour(CameraBase* thisPtr, GameObject* gameObject, Vector3* sceneCameraPos, Vector3* lookAtVector)
         {
-            return true;
+            if (!immersiveActive) return true;
+            return Immersive.ImmersiveCamera.ShouldDraw(thisPtr, gameObject)
+                || Hook_DrawGameObject!.Original(thisPtr, gameObject, sceneCameraPos, lookAtVector);
         }
 
         // All logic handled in here every tick
         private void Tick(object framework)
         {
-            tickManager.TickUpdate();
+            var settings = Configuration.Immersive;
+            var requested = settings.Enabled && Configuration.Setting_ModEnabled;
+            if (requested != immersiveActive)
+            {
+                if (requested)
+                {
+                    POVCameraFunctionality.DisablePOVCamera();
+                    tickManager.CameraState_BEFORE = 0;
+                    immersiveActive = true;
+                    Hook_DrawGameObject!.Enable();
+                }
+                else
+                {
+                    StopImmersive();
+                }
+            }
+            if (immersiveActive)
+                Immersive.ImmersiveCamera.Tick(settings, Service.Framework.UpdateDelta.TotalSeconds);
+            else
+                tickManager.TickUpdate();
+        }
+
+        private void DrawOverlay()
+        {
+            if (immersiveActive) Immersive.ImmersiveCamera.DrawEye();
+        }
+
+        private void StopImmersive()
+        {
+            if (!immersiveActive) return;
+            Hook_DrawGameObject!.Disable();
+            Immersive.ImmersiveCamera.Stop();
+            Configuration.Immersive.MountEyes.Cancel();
+            Configuration.Immersive.MountFov.Cancel();
+            immersiveActive = false;
         }
 
         // Handles when the plugin is disabled / Turned off
         public void Dispose()
         {
             // Unregister all actions to not leak anythign during disposal of plugin
+            disposed = true;
+            Service.Framework.Update -= Tick;
+            StopImmersive();
+            Service.PluginInterface.UiBuilder.Draw -= DrawOverlay;
             Service.PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
             Service.PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
             Service.PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
@@ -112,13 +153,14 @@ namespace PovPlus
             MainWindow.Dispose();
 
             Service.CommandManager.RemoveHandler(CommandName);
+            Service.CommandManager.RemoveHandler("/pov toggle");
 
 
             // Do not forget to dispose the hook
             Hook_DrawGameObject?.Disable();
             Hook_DrawGameObject?.Dispose();
 
-            POVCameraFunctionality.Dispose();
+            if (Initiated) POVCameraFunctionality.Dispose();
 
             Service.Log.Information($"POV+ : DISPOSING / TURNING PLUGIN OFF");        
         }
@@ -141,13 +183,13 @@ namespace PovPlus
 
         // Initializes Everything for my logic
         public bool Initiated = false;
+        private bool disposed;
         private unsafe void Initialize()
         {
-            //Idk why this fires twice and I cba fighting it rn
-            if (Initiated == false)
+            if (!disposed && !Initiated)
             {
-                Initiated = true;
                 POVCameraFunctionality.Initialize();
+                Initiated = true;
                 //HidePlayerBody.Initialize();
                 Service.Framework.Update += Tick;
                 Service.Log.Information($"INITIALIZED");
