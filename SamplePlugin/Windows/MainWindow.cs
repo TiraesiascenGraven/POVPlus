@@ -28,6 +28,8 @@ namespace PovPlus.Windows
         public override void Draw()
         {
 
+            if (Immersive.CameraOptions.Draw(plugin.Configuration)) return;
+
             // DEBUGGING STUFF
             Vector3 PlayerBoneLocation = new Vector3(POVCameraFunctionality.BoneLocation.X, POVCameraFunctionality.BoneLocation.Y, POVCameraFunctionality.BoneLocation.Z);
             Vector3 PlayerBoneEnding = new Vector3(POVCameraFunctionality.BoneLookingEnding.X, POVCameraFunctionality.BoneLookingEnding.Y, POVCameraFunctionality.BoneLookingEnding.Z);
