@@ -17,6 +17,7 @@ It will then appear under the name "POV+" or "PovPlus" in the All Plugins list
 
 
 **Special Thanks to**
+
 CalandraH for assisting with identifying the issue with POV+ -> Cammy that caused the players body to be invisible in first person 
 
 
